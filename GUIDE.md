@@ -8,7 +8,12 @@ Use JDK 17 and Android SDK 37.2 with Build Tools 36.0.0 and 37.0.0. Set sdk.dir 
 
     .\gradlew.bat :app:test :app:assembleRelease
 
-Run sign-release.ps1 from the project root in Windows PowerShell and then verify-release.ps1. The scripts expect .sdk in the project root. The signed APK is app/build/outputs/apk/release/Tracker-0.15.apk. Debug builds have their own app ID. Do not distribute a debug build.
+From the project root, sign and verify the APK in Windows PowerShell.
+
+    .\scripts\sign-release.ps1
+    .\scripts\verify-release.ps1
+
+The scripts expect `.sdk` in the project root. The signed APK is `app/build/outputs/apk/release/Tracker-0.15.apk`. Debug builds have their own app ID. Do not distribute a debug build.
 
 The first signing run creates a private PKCS12 key and a Windows DPAPI-protected password in %LOCALAPPDATA%\ExpenseTrackerSigning. Keep them private. The password is tied to your Windows account and machine. Back up the key and its password securely before moving machines. Another signing key cannot update an existing installation.
 

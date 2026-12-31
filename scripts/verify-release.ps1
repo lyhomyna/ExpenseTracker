@@ -1,6 +1,8 @@
-param([string]$Path='app/build/outputs/apk/release/Tracker-0.15.apk')
+param([string]$Path)
 $ErrorActionPreference='Stop'
-$tools=Join-Path $PSScriptRoot '.sdk/build-tools/37.0.0'
+$root=Split-Path -Parent $PSScriptRoot
+if(!$Path){$Path=Join-Path $root 'app/build/outputs/apk/release/Tracker-0.15.apk'}
+$tools=Join-Path $root '.sdk/build-tools/37.0.0'
 & "$tools/apksigner.bat" verify $Path
 if($LASTEXITCODE){ throw 'Invalid signature' }
 $dump=& "$tools/aapt.exe" dump xmltree $Path AndroidManifest.xml
