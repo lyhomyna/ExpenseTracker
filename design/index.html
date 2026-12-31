@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker 0.15 · Interactive preview</title>
+<style>body{margin:0;padding:16px 8px;background:radial-gradient(#d6d6de .8px,transparent 1px) 0 0/16px 16px,#f3f3f7}</style>
+</head>
+<body>
+<div id="tracker-demo" lang="en"></div>
+<script>
+(()=>{
+const root=document.querySelector('#tracker-demo').attachShadow({mode:'open'});
+root.innerHTML=`
+<style>
+*{box-sizing:border-box}
+:host{display:block;margin:auto;width:min(100%,396px);font:15px/1.35 "Segoe UI",Arial,sans-serif;color:#252336}
+button,input,select{font:inherit;color:inherit;background:none;border:0;min-width:0}
+button,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 8px;font-weight:500}
+button{user-select:none;-webkit-touch-callout:none}button:active{opacity:.7}button:disabled{opacity:.45;cursor:default}
+svg{width:24px;height:24px;flex:none}
+.flex,.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+#gallery{background:white;border:1px solid #dcdbe8;border-radius:16px;font-size:14px}
+#gallery button{width:42px}select{height:44px;width:100%;font-weight:600}
+aside{display:flex;justify-content:space-between;color:#62597e;font-size:11px;letter-spacing:1px;font-weight:700;margin:0 3px 10px}
+#hint{font-size:13px;color:#524e66;margin:9px 4px 12px;min-height:36px}
+main{--paper:#fff;--ink:#1c1929;--soft:#f3f2f7;--hero:#e5dfff;--green:#e1f5e9;--accent:#6952aa;--median:#a44112;--line:#e3e1eb;
+background:var(--paper);color:var(--ink);height:clamp(680px,calc(100dvh - 151px),830px);position:relative;border-radius:32px;box-shadow:0 10px 34px #27203f14,0 0 0 1px #2d24451f;overflow:hidden;font-variant-numeric:tabular-nums}
+main.dark{color-scheme:dark;--paper:#17171d;--ink:#faf9ff;--soft:#292731;--hero:#393549;--green:#203b31;--accent:#c9bcff;--line:#393549;--median:#ffb586}
+article{height:100%;display:flex;flex-direction:column;gap:8px;padding:10px 16px}
+article>*{flex-shrink:0}
+.status{font-size:12px;padding:0 8px;font-weight:600}.status svg,.small svg,.row svg:last-child{width:16px;height:16px}
+header{position:relative;gap:4px!important}
+h1,h2{font-size:24px;margin:0;line-height:1.25;overflow-wrap:anywhere}
+h1{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.orb{width:48px;height:48px;border-radius:50%;background:var(--soft);flex:none}
+nav{position:absolute;right:0;top:56px;z-index:2;display:flex;gap:4px}
+nav button{box-shadow:0 3px 9px #10092842}
+.cards button{background:var(--soft);padding:16px;border-radius:24px;display:block;text-align:left;flex:1;align-self:stretch;font-size:17px;overflow-wrap:anywhere}
+.cards button+button{background:var(--green)}
+.small{font-weight:400;font-size:13px;justify-content:space-between;margin-bottom:4px;gap:2px}
+.hero{background:var(--hero);padding:8px 16px;border-radius:24px;text-align:center}
+.tabs{background:color-mix(in srgb,var(--paper) 40%,transparent);border-radius:32px;padding:4px;display:flex}
+.tabs button{flex:1;border-radius:24px}
+.tabs [aria-pressed=true]{background:var(--paper)}
+.hero button{color:var(--accent)}
+.total{font-size:30px;font-weight:700;line-height:36px}
+.list{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
+.row{border-bottom:1px solid var(--line);width:100%;min-height:56px;gap:12px;justify-content:flex-start;padding:8px 4px;text-align:left;overflow-wrap:anywhere}
+.row[aria-pressed=true]{outline:2px solid var(--tag);outline-offset:-2px;border-radius:16px}
+.badge{width:40px;height:40px;background:color-mix(in srgb,var(--tag) 23%,transparent);display:grid;place-items:center;border-radius:16px;flex:none}
+.row .badge svg{height:24px;width:24px}
+.percent{background:var(--tag);color:black;width:48px;font-weight:700;font-size:13px}
+.plot{position:relative;display:flex;margin:8px 0 24px;height:80px;background:linear-gradient(to top,color-mix(in srgb,var(--ink) 10%,transparent) 1px,transparent 1px) 0 0/100% 33.333%;touch-action:none}
+.plot button{flex:1;padding:0;position:relative;display:flex;align-items:end;min-height:0;height:calc(100% + 24px);padding-bottom:24px}
+.plot i{width:70%;background:var(--accent);opacity:.46;border-radius:4px;min-height:2px}
+.plot span,.axis{position:absolute;font-size:11px;color:var(--ink);font-weight:400;bottom:2px;line-height:20px}
+.plot [aria-pressed=true]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.plot [aria-pressed=true] i,.annual:not(.dim) i{opacity:1}
+.days [aria-pressed=true] span{border-radius:50%;background:var(--accent);width:20px;color:var(--paper)}
+.annual{margin:16px 0 24px 48px;height:152px;background-size:100% 25%}
+.annual i{min-height:0;width:78%}.axis{right:calc(100% + 8px);transform:translateY(50%)}
+.rule{height:2px;background:repeating-linear-gradient(90deg,var(--median) 0 9px,transparent 9px 15px)!important;pointer-events:none}.annual .rule{position:absolute;left:0;right:0}
+.legend{font-size:13px}.legend .rule{width:28px}
+.pie{display:block;width:216px;height:216px;margin:auto;overflow:visible}.pie path{cursor:pointer;transition:transform .2s,opacity .2s}
+.pad{display:grid;gap:4px;grid-template-columns:repeat(4,1fr);padding:4px 0}.pad button{border-radius:12px;background:var(--soft);font-size:22px}
+.primary,.pad .primary{background:var(--accent);color:var(--paper);border-radius:20px;padding:0 16px;font-size:15px}
+.pad .primary{grid-column:4;grid-row:3/5;flex-direction:column}
+.field{border:2px solid var(--accent);border-radius:24px;padding:0 12px;font-size:24px;height:56px}
+.shade{position:absolute;inset:0;display:grid;place-items:center;background:#12102170;z-index:4;padding:18px}
+.shade.history{padding:0;display:flex;align-items:flex-end}
+.history section{background:var(--paper);width:100%;max-height:85%;padding:12px 16px 22px;border-radius:28px 28px 0 0;display:flex;flex-direction:column}
+.history .grip{width:34px;height:4px;border-radius:4px;background:var(--ink);opacity:.36;margin:0 auto 14px;touch-action:none}
+.history .daysList{overflow:auto;overscroll-behavior:contain}
+.history .flex{flex-shrink:0}
+.history .dayRow{border-bottom:1px solid var(--line);padding:12px 0}
+.history small{display:block;margin-top:4px;opacity:.8}
+.dialog{border-radius:28px;background:var(--soft);padding:24px;max-height:100%;width:100%;overflow:auto}
+.dialog p{white-space:pre-line;overflow-wrap:anywhere;font-size:14px}
+.dialog input{width:100%;padding:12px;border:1px solid var(--accent);border-radius:12px;margin:12px 0}
+.actions{justify-content:flex-end;flex-wrap:wrap;margin-top:18px;color:var(--accent)}.danger{background:#b72c48;color:white}
+.handle{width:98px;height:4px;background:var(--ink);margin:2px auto 0;border-radius:4px}
+.error{color:var(--median)}.toast{position:absolute;bottom:28px;left:20px;right:20px;background:var(--ink);color:var(--paper);border-radius:12px;padding:0 16px}
+@media(max-width:355px){h1{font-size:20px}.cards button{padding:12px}.row{gap:6px}.dialog{padding:16px}}
+</style>
+<aside><span>TRACKER · 0.15</span><span>INTERACTIVE PREVIEW</span></aside>
+<div class="flex" id="gallery"><button id="prev" aria-label="Previous example">‹</button><select id="scenes" aria-label="Example"></select><button id="next" aria-label="Next example">›</button></div>
+<div id="hint" lang="uk"></div>
+<main></main>`;
+
+const paths={
+wifi:'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20h.1',
+signal:'M4 20v-2M9 20v-6M14 20V9M19 20V4',
+'battery-full':'M2 6h17v12H2zM22 10v4M6 10v4M10 10v4M14 10v4',
+plus:'M5 12h14M12 5v14','circle-plus':'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M8 12h8M12 8v8',
+'chart-column':'M3 3v18h18M8 16v-5M13 16V4M18 16V8',
+pencil:'M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20zM14 6l4 4',
+'chevron-left':'M15 6l-6 6 6 6','chevron-right':'M9 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',
+moon:'M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13Z',
+sun:'M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1',
+house:'M3 10l9-8 9 8v11h-6v-7H9v7H3z',
+'shopping-basket':'M2 9h20l-3 11H5zM6 9l4-6M18 9l-4-6M9 13v3M15 13v3',
+'bus-front':'M5 18V5Q5 3 7 3h10q2 0 2 2v13zM5 12h14M8 15h.2M16 15h.2M7 18v3M17 18v3M2 8v3M22 8v3',
+coffee:'M3 8h14v7q0 6-7 6t-7-6zM17 9h2a3 3 0 0 1 0 6h-2M6 2v2M10 2v2M14 2v2',
+shapes:'M12 2l5 8H7zM3 14h7v7H3zM21 17.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0',
+'heart-pulse':'M12 21L3 12C-2 4 8 0 12 7C16 0 26 4 21 12Z M4 12h5l2-3 2 6 2-3h5',
+dumbbell:'M6 18L18 6M13 4l7 7M4 13l7 7M17 2l5 5M2 17l5 5',
+shirt:'M8 3q4 6 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z',
+tag:'M3 3h9l10 10-9 9L3 12zM8 8h.1',check:'M4 12l5 5L20 6'};
+
+Object.assign(paths,{
+ more:'M12 5h.1M12 12h.1M12 19h.1', qr:'M2 7V2h5M17 2h5v5M22 17v5h-5M7 22H2v-5M6 6h4v4H6zM14 6h4v4h-4zM6 14h4v4H6zM14 14h2v2h2v2M14 18h.1',
+ trash:'M3 6h18M9 6V3h6v3M5 6l2 15h10l2-15M10 10v7M14 10v7',
+ back:'M9 5h13v14H9l-7-7zM12 9l6 6M18 9l-6 6',hide:'M2 4h20v12H2zM9 19l3 3 3-3M7 12h10M6 8h.1M10 8h.1M14 8h.1M18 8h.1'
+});
+const $=q=>root.querySelector(q), main=$('main'), scene=$('#scenes');
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${k==='more'?3.5:1.8}" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+const btn=(act,text,cls='',attrs='')=>`<button data-act="${act}" class="${cls}" ${attrs}>${text}</button>`;
+const orb=(act,k,label)=>btn(act,icon(k),'orb',`aria-label="${label}" title="${label}"`);
+const money=v=>(v/100).toLocaleString('en-US',{minimumFractionDigits:v%100?2:0,maximumFractionDigits:2})+' ₴';
+const colors=['#68b081','#6499d2','#ea995d','#9684d9','#db80a6','#cc736c','#58ada4','#bc9952'];
+const symbols=['shopping-basket','bus-front','coffee','house','shapes','heart-pulse','dumbbell','shirt'];
+const examples=[
+ ['Expenses','Виберіть день на графіку. Суми категорій відсортовано за витратами цього дня.'],
+ ['First launch','Порожня база. Натисніть +, щоб створити категорію.',{empty:true}],
+ ['Quick actions','Ліворуч — тема, праворуч — QR. Утримуйте ⋮ для підтвердження стирання.',{menu:true}],
+ ['Expenses · Dark','Темна тема. Натисніть ⋮, щоб змінити її.',{dark:true}],
+ ['Add category','Назва унікальна в межах місяця. До 24 символів.',{dialog:'add'}],
+ ['Duplicate category','Помилка при повторенні назви без урахування регістру.',{dialog:'duplicate'}],
+ ['Set current balance','Звірка балансу не змінює суми витрат.',{dialog:'balance'}],
+ ['Daily expenses · Entries','Дві витрати на 302 і 99 ₴ утворюють формулу =302+99. Натисніть запис для редагування.',{page:0}],
+ ['Edit expense','Змінюється лише вибрана операція. Свайп ліворуч видаляє запис.',{page:0,edit:true}],
+ ['Delete for month','Видалення стосується вибраної категорії за весь місяць.',{page:0,dialog:'delete'}],
+ ['Income','Усі надходження за місяць. Клавіатура залишається після Save.',{page:'income'}],
+ ['Statistics · Month','Натисніть сектор або рядок категорії, щоб виділити їх разом.',{page:'month'}],
+ ['Statistics · Selection','Повторне натискання знімає виділення.',{page:'month',pick:0}],
+ ['Statistics · Year','Натисніть місяць для перегляду суми. Утримуйте для переходу в Month.',{page:'year'}],
+ ['Year · Monthly amount','Виділено лютий. Натисніть його ще раз, щоб повернути медіану.',{page:'year',bar:1}],
+ ['Year · Zero spending','Місяць без витрат можна вибрати. Медіана його пропускає.',{page:'year',bar:3}],
+ ['Year · Dark','Пунктир показує медіану місяців із витратами.',{page:'year',dark:true}],
+ ['Month · Empty','Місяць без витрат. Частки дорівнюють нулю.',{page:'month',empty:true}],
+ ['Year · Empty','Рік без витрат. Немає лінії медіани.',{page:'year',empty:true}],
+ ['Sync · Send','tracker sync --from-phone · Демонстрація без мережі й камери.',{dialog:'send'}],
+ ['Sync · Receive','tracker sync --from-pc --file ./calculations-2026.ods · Демонстрація.',{dialog:'receive'}],
+ ['Sync · Review changes','Одна сума 401 ₴ замінюється двома операціями. Баланс не змінюється.',{dialog:'review'}],
+ ['Sync · Error','При помилці потрібен новий QR. Дані залишаються без змін.',{dialog:'failure'}],
+ ['Erase confirmation','Утримання ⋮ лише відкриває діалог. У макеті стираються тільки демонстраційні дані.',{dialog:'erase'}],
+ ['Date picker','Стрілки та календар змінюють день. Демонстраційна дата — 31 грудня 2026.',{dialog:'date'}],
+ ['Statistics · Dark','Кольори категорій зберігаються в обох темах.',{page:'month',dark:true}],
+ ['Month · Expenses by day','Утримуйте категорію або сектор. Угорі — найновіший день, під його сумою — окремі витрати.',{page:'month',dialog:'history',history:0}],
+ ['Month · History in dark mode','Закрийте шторку, щоб повернутися до виділеної категорії.',{page:'month',dialog:'history',history:0,pick:0,dark:true}]
+];
+scene.innerHTML=examples.map(([name],i)=>`<option>${i+1} / ${examples.length} · ${name}</option>`).join('');
+const monthNames='January February March April May June July August September October November December'.split(' ');
+const iso=d=>d.toISOString().slice(0,10), date=(y,m,d)=>new Date(Date.UTC(y,m,d));
+const today=date(2026,11,31), sum=a=>a.reduce((n,v)=>n+v,0);
+let s,deleted,undoTimer;
+function show(index){
+ clearTimeout(undoTimer);deleted=null;
+ scene.selectedIndex=(index+examples.length)%examples.length;
+ const [,hint,state]=examples[scene.selectedIndex];$('#hint').textContent=hint;
+ s={page:'home',day:date(2026,11,30),period:date(2026,11,30),pick:-1,bar:-1,keyboard:true,input:'',entries:[],cats:[],offset:0,...state};
+ if(!s.empty){
+ s.cats=['Groceries','Transport','Cafés','Home','Other','Health','Sports','Clothing'];
+ for(let m=0;m<12;m++){
+   s.entries.push([iso(date(2026,m,1)),-1,1550000],[iso(date(2026,m,15)),-1,520000]);
+   if(m===3)continue;
+   for(let d=1;d<=28;d++){
+     const id=(d*7+m)%8;
+     s.entries.push([iso(date(2026,m,d)),id,(80+(d*73+d*d*11+m*89)%480)*(id===0?3:1)*100]);
+   }
+ }
+ s.entries.push(['2026-12-30',1,8500],['2026-12-30',2,12500],['2026-12-30',0,30200],['2026-12-30',0,9900]);
+ s.offset=6423500-balance();
+ if(['review','receive'].includes(s.dialog)){s.entries.splice(-2,2,['2026-12-30',0,40100])}
+ if(s.edit){s.edit=s.entries.at(-1);s.input='99';s.replace=true}
+ }
+ render();
+}
+const balance=()=>s.offset+sum(s.entries.map(([,i,v])=>i<0?v:-v));
+const stats=()=>['month','year'].includes(s.page), day=()=>stats()||s.page==='income'?s.period:s.day;
+function chart(values,annual){
+ const positive=values.filter(Boolean).sort((a,b)=>a-b),n=positive.length;
+ const median=n?Math.round((positive[Math.floor((n-1)/2)]+positive[Math.floor(n/2)])/2):0;
+ const max=annual?Math.max(400,Math.ceil(Math.max(...values)/40000)*40000):Math.max(1,...values);
+ const chosen=annual?s.bar:s.day.getUTCDate()-1;
+ const legend=chosen>=0?`<span>${monthNames[chosen]} ${s.period.getUTCFullYear()}</span><b>${money(values[chosen])}</b>`:median?`<i class="rule"></i>Monthly median <b>${money(median)}</b>`:'No expenses this year';
+ const axis=annual?Array.from({length:5},(_,i)=>`<small class="axis" style="bottom:${25*i}%">${max*i/400>=1000?max*i/400000+'K':max*i/400}</small>`).join(''):'';
+ return (annual?`<div class="flex legend"><span class="grow">₴</span>${legend}</div>`:'')+
+ `<div class="plot ${annual?'annual'+(chosen>=0?' dim':''):'days'}">${axis}`+
+ values.map((v,i)=>{
+ const j=i+1,active=i===chosen;
+ const label=annual?monthNames[i][0]:active||Math.abs(i-chosen)>=3&&(j===1||j===values.length||j%5===0&&values.length-j>=3)?j:'';
+ return btn((annual?'bar':'day')+i,`<i style="height:${100*v/max}%"></i><span>${label}</span>`,'',`aria-pressed="${active}" aria-label="${annual?monthNames[i]:j}, ${money(v)}"`);
+ }).join('')+(annual&&median?`<i class="rule" style="bottom:${100*median/max}%;width:100%;opacity:1"></i>`:'')+'</div>';
+}
+function pie(sums,total){
+ if(!total)return '<div style="height:216px;display:grid;place-items:center">No expenses</div>';
+ const point=(a,r)=>[108+r*Math.sin(a),108-r*Math.cos(a)];
+ let angle=0;
+ return '<svg class="pie" viewBox="0 0 216 216" aria-label="Monthly expenses">'+sums.map((v,i)=>{
+ if(!v)return '';
+ const share=v/total,a=angle,b=angle+=Math.PI*2*share,mid=(a+b)/2;
+ const [x,y]=point(mid,share===1?0:65),[dx,dy]=point(mid,s.pick===i&&share<1?8:0);
+ const path=share===1?'M108 10a98 98 0 1 1 0 196a98 98 0 1 1 0 -196Z':`M108 108L${point(a,98)} A98 98 0 ${+(share>.5)} 1 ${point(b,98)}Z`;
+ return `<g opacity="${s.pick<0||s.pick===i?1:.4}" transform="translate(${dx-108} ${dy-108})"><path data-act="pick${i}" d="${path}" fill="${colors[i%8]}"/>${share>.065?`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="600" pointer-events="none">${Math.round(share*100)}%</text>`:''}</g>`;
+ }).join('')+'</svg>';
+}
+function render(){
+ const d=day(),y=d.getUTCFullYear(),m=d.getUTCMonth(),prefix=iso(d).slice(0,7),home=s.page==='home',year=s.page==='year',income=s.page==='income';
+ const period=monthNames[m]+' '+y, label=year?y:stats()||income?period:monthNames[m].slice(0,3)+' '+d.getUTCDate()+', '+y;
+ const entries=s.entries.filter(r=>r[0].startsWith(year?String(y):prefix));
+ const expenses=entries.filter(r=>r[1]>=0), deposits=entries.filter(r=>r[1]<0), earned=sum(deposits.map(r=>r[2]));
+ const daily=expenses.filter(r=>r[0]===iso(d)), sums=s.cats.map((_,i)=>sum((stats()?expenses:daily).filter(r=>r[1]===i).map(r=>r[2])));
+ const total=sum(sums), value=income?earned:stats()||home?total:sums[s.page];
+ const bars=Array(year?12:date(y,m+1,0).getUTCDate()).fill(0);
+ expenses.forEach(([date,,v])=>bars[Number(date.slice(year?5:8,year?7:10))-1]+=v);
+ const title=home?'Expenses':stats()?'Statistics':income?'Income':esc(s.cats[s.page]);
+ const header=`<div class="flex status"><span class="grow">9:41</span>${icon('wifi')+icon('signal')+icon('battery-full')}</div>
+ <header class="flex"><h1 class="grow">${title}</h1>${home?orb('add','plus','Add category')+orb('stats','chart-column','Statistics'):orb('home','house','Expenses')}${orb('more','more','More options')}
+ ${s.menu?`<nav>${orb('theme',s.dark?'sun':'moon',s.dark?'Light theme':'Dark theme')+orb('scan','qr','Scan QR')}</nav>`:''}</header>`;
+ const cards=home?`<div class="cards flex">${btn('balance','<span class="small flex">Balance'+icon('pencil')+'</span><b>'+money(balance())+'</b>')+btn('income','<span class="small flex">Monthly income'+icon('circle-plus')+'</span><b>'+(earned?'+':'')+money(earned)+'</b>')}</div>`:'';
+ const tabs=stats()?'<div class="tabs">'+['Month','Year'].map(t=>btn(t.toLowerCase(),t,'','aria-pressed="'+(t.toLowerCase()===s.page)+'"')).join('')+'</div>':'';
+ const hero=`<div class="hero">${tabs}<div class="flex">${btn('prev',icon('chevron-left'),'','aria-label="Previous period"')+btn('date',label,'grow')+btn('next',icon('chevron-right'),'','aria-label="Next period" '+(shift(1)>today?'disabled':''))}</div>
+ ${home?'<small>Daily expenses</small>':''}<div class="total">${money(value)}</div>${home?chart(bars,false):''}</div>`;
+ const rows=sums.map((v,i)=>({v,i})).filter(({i})=>year||!s.hidden?.[prefix]?.includes(i)).sort((a,b)=>b.v-a.v).map(({v,i})=>{
+ const percent=total?Math.round(v*100/total):0;
+ return btn((stats()?'pick':'cat')+i,`<span class="badge ${stats()?'percent':''}">${stats()?percent+'%':icon(symbols[i]||'tag')}</span><span class="grow">${esc(s.cats[i])}</span>${money(v)}${home?icon('chevron-right'):''}`,'row',`style="--tag:${colors[i%8]}" aria-pressed="${s.pick===i}"`);
+ }).join('');
+ const detailRows=(income?deposits:daily.filter(r=>r[1]===s.page)).slice().reverse().sort((a,b)=>b[0].localeCompare(a[0]));
+ const list=home||stats()?rows|| (home?'Tap + to add your first category.':''):detailRows.map((r,i)=>btn('edit'+s.entries.indexOf(r),`<span class="grow">${income?monthNames[m].slice(0,3)+' '+Number(r[0].slice(-2)):'#'+(detailRows.length-i)}</span>${money(r[2])+icon('pencil')}`,'row')).join('')|| (income?'No income this month':'No expenses on this day');
+ const head=home||stats()?'':`<div class="flex"><b class="grow">${income?'Income':'Expenses'}</b><small>${detailRows.length} ${detailRows.length===1?'entry':'entries'}</small>${income?'':btn('delete',icon('trash'),'','aria-label="Delete category"')}</div>`;
+ const pad=home||stats()?'':`<div class="flex" style="min-height:48px"><span class="grow">${s.edit?'Edit':'Add'} ${income?'income':'expense'}</span>${s.edit?btn('reset','Cancel'):'<small>'+monthNames[m].slice(0,3)+' '+d.getUTCDate()+'</small>'}</div>
+ <div class="field flex">${btn('keyboard','₴ '+(s.input||'0.00'),'grow','style="justify-content:start"')+btn('clear',icon('x'),'','aria-label="Clear"')}</div>
+ ${s.keyboard?`<div class="pad">${['1','2','3','back','4','5','6','hide','7','8','9','.','0','00'].map(k=>btn('key'+k,k.length>2?icon(k):k)).join('')}${btn('save',icon('check')+'Save','primary',Number(s.input)>0?'':'disabled')}</div>`:''}`;
+ main.className=s.dark?'dark':'';
+ main.innerHTML=`<article>${header+cards+hero}${year?chart(bars,true):stats()?pie(sums,total):''}${head}<div class="list">${list}</div>${pad}<div class="handle"></div></article>`;
+ if(deleted)main.insertAdjacentHTML('beforeend','<div class="toast flex"><span class="grow">Entry deleted</span>'+btn('undo','Undo')+'</div>');
+ if(s.dialog)dialog(period,expenses);
+}
+function dialog(period,expenses){
+ if(s.dialog==='history'){
+   const rows=expenses.filter(r=>r[1]===s.history).reverse();
+   const days=[...new Set(rows.map(r=>r[0]))].sort().reverse();
+   const lines=days.map(d=>{
+     const amounts=rows.filter(r=>r[0]===d).map(r=>r[2]);
+     const date=new Date(d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+     return `<div class="dayRow"><div class="flex"><span class="grow">${date}</span><b>${money(sum(amounts))}</b></div>${amounts.length>1?'<small>'+amounts.map(money).join(' + ')+'</small>':''}</div>`;
+   }).join('');
+   $('article').inert=true;
+   main.insertAdjacentHTML('beforeend',`<div class="shade history"><section role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+     <div class="grip"></div><div class="flex"><span style="background:${colors[s.history%8]};width:16px;height:16px;border-radius:50%"></span>
+     <h2 class="grow" id="historyTitle">${esc(s.cats[s.history])}</h2>${btn('cancel',icon('x'),'','aria-label="Close"')}</div>
+     <div class="flex dayRow"><span class="grow">${period}</span><b style="font-size:17px">${money(sum(rows.map(r=>r[2])))}</b></div>
+     <div class="daysList">${lines||'<p>No expenses this month</p>'}</div></section></div>`);
+   $('.history button').focus({preventScroll:true});
+   return;
+ }
+ const input=(v='',type='text',extra='')=>`<input id="field" type="${type}" value="${esc(v)}" ${extra}>`;
+ const affected=expenses.filter(r=>r[1]===s.page);
+ const dialogs={
+ add:['Add category · '+period,input('','text','maxlength="24" placeholder="Category name"'),'Save'],
+ duplicate:['Add category · '+period,input('Groceries','text','maxlength="24"')+'<span class="error">This category already exists.</span>','Save'],
+ balance:['Set current balance',input(balance()/100)+'This adjustment does not count as income or spending.','Save'],
+ date:['Select date',input(iso(day()),'date','max="2026-12-31"'),'OK'],
+ delete:['Delete for '+period+'?',esc(s.cats[s.page])+' · '+affected.length+' entries · '+money(sum(affected.map(r=>r[2])))+'\nThis cannot be undone.','Delete for month'],
+ erase:['Erase all Tracker data?','This permanently deletes all transactions, categories and settings on this phone. Tracker will close. Files on your computer are unaffected. This cannot be undone.','Erase all data'],
+ scan:['Scan QR','Preview only · Choose a simulated QR direction.', 'From phone'],
+ send:['Sync to computer','Send your complete transaction history and categories to 192.168.1.20? Only continue if you scanned your own computer.','Send'],
+ receive:['Import from computer','Download daily totals from 192.168.1.20 for review? Nothing will change until you confirm.','Review'],
+ review:['Review changes','calculations-2026.ods\n1 transaction will be removed and 2 added.\n\nNew balance  '+money(balance())+'\n\n2026-12-30 · Groceries\n-401 ₴ → -401 ₴\n302 ₴ + 99 ₴','Apply changes'],
+ sent:['Sync to computer','Sync complete. Reports saved on your computer.','OK'],
+ applied:['Import from computer','Imported 1 daily total and added 0 monthly categories.','OK'],
+ failure:['Sync to computer','Sync failed. Check the computer and Wi-Fi, then scan a new code.','OK']
+ };
+ const [title,body,action]=dialogs[s.dialog];
+ main.querySelector('article').inert=true;
+ main.insertAdjacentHTML('beforeend',`<div class="shade"><section role="dialog" aria-modal="true" class="dialog"><h2>${title}</h2><p>${body}</p><div class="error" role="alert"></div><div class="actions flex">${action==='OK'?'':btn('cancel','Cancel')}${s.dialog==='scan'?btn('receive','From PC'):''}${btn('confirm',action,'primary '+(['erase','delete'].includes(s.dialog)?'danger':''))}</div></section></div>`);
+}
+function shift(delta){
+ const d=day(),year=d.getUTCFullYear(),m=d.getUTCMonth();
+ return s.page==='year'?date(year+delta,0,1):stats()||s.page==='income'?date(year,m+delta,1):date(year,m,d.getUTCDate()+delta);
+}
+function change(d){if(d>today)return; if(stats()||s.page==='income')s.period=d;else s.day=d;s.bar=s.pick=-1;reset()}
+function reset(){s.edit=null;s.input='';s.replace=false}
+function closeMenu(){s.dialog=null;s.menu=false}
+function confirm(){
+ const val=$('#field')?.value.trim(),error=msg=>{$('[role=alert]').textContent=msg};
+ switch(s.dialog){
+ case 'erase':show(1);return;
+ case 'date':if(!val||new Date(val)>today)return error('Select a past or current date.');change(new Date(val));break;
+ case 'add':case 'duplicate':
+ if(!val)return error('Enter a name (1–24 characters).');
+ if(s.cats.some(c=>c.toLowerCase()===val.toLowerCase()))return error('This category already exists.');
+ s.cats.push(val);break;
+ case 'balance':if(!/^-?\d{1,10}([.,]\d{1,2})?$/.test(val))return error('Enter a valid amount.');
+ s.offset+=Math.round(Number(val.replace(',','.'))*100)-balance();break;
+ case 'delete':s.entries=s.entries.filter(r=>r[1]!==s.page||!r[0].startsWith(iso(s.day).slice(0,7)));s.hidden??={};(s.hidden[iso(s.day).slice(0,7)]??=[]).push(s.page);s.page='home';break;
+ case 'scan':s.dialog='send';return;
+ case 'receive':s.dialog='review';return;
+ case 'send':s.dialog='sent';return;
+ case 'review':{
+ const i=s.entries.findIndex(([d,c,v])=>d==='2026-12-30'&&c===0&&v===40100);
+ if(i>=0)s.entries.splice(i,1,['2026-12-30',0,30200],['2026-12-30',0,9900]);
+ s.dialog='applied';return;
+ }
+ }
+ closeMenu();
+}
+function act(a){
+ if(a==='cancel'&&s.dialog==='history'){
+   $('.history').remove();$('article').inert=false;closeMenu();return;
+ }
+ if(!a)return;
+ s.menu=a==='more'?!s.menu:false;
+ const i=Number(a.match(/\d+$/)?.[0]);
+ if(a==='theme')s.dark=!s.dark;
+ if(a==='cancel')closeMenu();
+ if(a==='confirm')confirm();
+ if(a==='receive'){show(examples.findIndex(x=>x[2]?.dialog==='receive'));return}
+ if(['scan','delete','date','balance','add','erase'].includes(a))s.dialog=a;
+ if(['home','income','stats','month','year'].includes(a)){
+ if(a==='income'||a==='stats')s.period=s.day;
+ s.page=a==='stats'?'month':a;s.pick=s.bar=-1;reset();s.keyboard=true;
+ }
+ if(a==='prev'||a==='next')change(shift(a==='prev'?-1:1));
+ if(a.startsWith('day'))change(date(s.day.getUTCFullYear(),s.day.getUTCMonth(),i+1));
+ if(a.startsWith('bar'))s.bar=s.bar===i?-1:i;
+ if(a.startsWith('open')){change(date(s.period.getUTCFullYear(),i,1));s.page='month'}
+ if(a.startsWith('pick')&&s.page==='month'&&s.entries.some(r=>r[1]===i&&r[0].startsWith(iso(s.period).slice(0,7))))s.pick=s.pick===i?-1:i;
+ if(a.startsWith('cat')){s.page=i;s.keyboard=true;reset()}
+ if(a.startsWith('edit')){s.edit=s.entries[i];s.input=String(s.edit[2]/100);s.keyboard=s.replace=true}
+ if(a==='reset'||a==='save'){
+ if(a==='save'){
+ const v=Math.round(Number(s.input)*100);
+ if(s.edit)s.edit[2]=v;else s.entries.push([iso(day()),s.page==='income'?-1:s.page,v]);
+ }
+ reset();
+ }
+ if(a==='keyboard')s.keyboard=true;
+ else if(a==='clear'){s.input='';s.replace=false}
+ else if(a.startsWith('key')){
+ const k=a.slice(3);
+ if(k==='hide')s.keyboard=false;
+ else if(k==='back'){s.input=s.input.slice(0,-1);s.replace=false}
+ else{
+ let v=((s.replace?'':s.input)+k).replace(/^\./,'0.').replace(/^0+(?=\d)/,'');
+ if(/^\d{1,10}(\.\d{0,2})?$/.test(v))s.input=v;
+ s.replace=false;
+ }
+ }
+ if(a==='undo'&&deleted){s.entries.splice(deleted.i,0,deleted.row);deleted=null}
+ render();
+}
+let hold,down,block=false;
+main.addEventListener('pointerdown',e=>{
+ const a=e.target.closest('[data-act]')?.dataset.act||'';
+ block=false;clearTimeout(hold);
+ down={a,x:e.clientX,y:e.clientY,grip:e.target.matches('.grip')};
+ const history=s.page==='month'&&a.startsWith('pick');
+ if(a==='more'||a.startsWith('bar')||history)hold=setTimeout(()=>{
+ block=true;down=null;
+ if(history){
+   s.history=Number(a.slice(4));s.dialog='history';
+   const prefix=iso(s.period).slice(0,7);
+   dialog(monthNames[s.period.getUTCMonth()]+' '+s.period.getUTCFullYear(),s.entries.filter(r=>r[0].startsWith(prefix)));
+ }else act(a==='more'?'erase':a.replace('bar','open'));
+ },520);
+});
+main.addEventListener('pointermove',e=>{
+ if(!down)return;
+ if(Math.abs(e.clientX-down.x)+Math.abs(e.clientY-down.y)>10)clearTimeout(hold);
+ if(down.a.startsWith('day')){
+ const a=root.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act]')?.dataset.act;
+ if(a?.startsWith('day')&&a!==down.a){down.a=a;act(a)}
+ }
+});
+document.addEventListener('pointerup',e=>{
+ clearTimeout(hold);
+ if(down?.grip&&e.clientY-down.y>36){block=true;act('cancel')}
+ if(down?.a.startsWith('edit')&&down.x-e.clientX>50&&Math.abs(e.clientY-down.y)<30){
+ const i=Number(down.a.slice(4));
+ deleted={i,row:s.entries.splice(i,1)[0]};reset();block=true;render();
+ clearTimeout(undoTimer);undoTimer=setTimeout(()=>{deleted=null;$('.toast')?.remove()},4500);
+ }
+ down=null;
+});
+main.onpointercancel=()=>{clearTimeout(hold);down=null};
+main.oncontextmenu=e=>e.preventDefault();
+main.onclick=e=>{
+ if(block&&e.detail){block=false;return}
+ if(e.target.classList.contains('shade')||s.menu&&!e.target.closest('nav'))return act('cancel');
+ act(e.target.closest('[data-act]')?.dataset.act);
+};
+root.addEventListener('keydown',e=>{
+ if(e.key==='Escape')act(s.dialog||s.menu?'cancel':s.edit?'reset':typeof s.page==='number'&&s.keyboard?'keyhide':'home');
+ if(e.key==='Enter'&&e.target.matches('input'))act('confirm');
+});
+scene.onchange=()=>show(scene.selectedIndex);
+$('#prev').onclick=()=>show(scene.selectedIndex-1);
+$('#next').onclick=()=>show(scene.selectedIndex+1);
+show(0);
+})();
+</script>
+
+</body>
+</html>

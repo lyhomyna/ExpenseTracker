@@ -1,0 +1,47 @@
+﻿.sdk/
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.iml
+*.log
+node_modules/
+calculations-*.ods
+tracker.json
+.tracker-*/
+
+# Local configuration and signing
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.dpapi
+*.pem
+key.properties
+keystore.properties
+
+# Android and CLI artifacts
+.cxx/
+.externalNativeBuild/
+*.apk
+*.aab
+*.idsig
+/dist/
+/Tracker-CLI-*.zip
+/cli/tracker
+/cli/tracker.exe
+/cli/*.test
+
+# Private data
+*.ods
+*.db
+*.db-*
+*.sqlite*
+*.bak
+
+# Desktop files
+.DS_Store
+Thumbs.db
