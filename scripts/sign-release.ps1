@@ -21,7 +21,7 @@ try {
   keytool.exe -genkeypair -alias expense -keystore $key -storetype PKCS12 -keyalg RSA -keysize 3072 -validity 12000 -storepass:env EXPENSE_SIGN_PASSWORD -dname "CN=Tracker"
   if($LASTEXITCODE){throw 'Key generation failed'}
  }
- $apk=Join-Path $output 'Tracker-0.15.apk'
+ $apk=Join-Path $output 'Tracker-0.16.apk'
  & $signer sign --ks $key --ks-pass env:EXPENSE_SIGN_PASSWORD --out $apk $unsigned
  if($LASTEXITCODE){throw 'Signing failed'}
  & $signer verify --verbose --print-certs $apk

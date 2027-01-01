@@ -63,10 +63,11 @@ fun destination(code:String):Destination {
 }
 
 data class Snapshot(val categories:List<Category>,val months:List<MonthLink>,val entries:List<Entry>) {
-    fun json():ByteArray {
+    fun json(currency:LedgerCurrency):ByteArray {
         val links=months.groupBy { it.start }
         return JSONObject().apply {
-            put("version",1)
+            put("version",2)
+            put("currency",currency.name)
             put("categories",JSONArray(categories.map { JSONObject().put("id",it.id).put("name",it.name) }))
             put("baseline",JSONArray(links[BASELINE].orEmpty().mapNotNull { it.category }))
             put("months",JSONArray(links.filterKeys { it!=BASELINE }.map { (start,rows) ->
@@ -81,7 +82,7 @@ data class Snapshot(val categories:List<Category>,val months:List<MonthLink>,val
     }
 }
 
-private suspend fun transfer(db:Ledger,to:Destination):ImportPreview?=withContext(Dispatchers.IO) {
+private suspend fun transfer(db:Ledger,to:Destination,currency:LedgerCurrency):ImportPreview?=withContext(Dispatchers.IO) {
     // The QR identifies this one ephemeral certificate, independent of public CAs.
     val trust=object:X509TrustManager {
         override fun getAcceptedIssuers()=emptyArray<X509Certificate>()
@@ -110,9 +111,9 @@ private suspend fun transfer(db:Ledger,to:Destination):ImportPreview?=withContex
             require(size in 1..(8*1024*1024))
             val data=ByteArray(size)
             java.io.DataInputStream(connection.inputStream).use { it.readFully(data) }
-            return@withContext preview(db.snapshot(),parseImport(data))
+            return@withContext preview(db.snapshot(),parseImport(data,currency))
         }
-        val bytes=db.snapshot().json()
+        val bytes=db.snapshot().json(currency)
         connection.requestMethod="POST"
         connection.doOutput=true
         connection.setFixedLengthStreamingMode(bytes.size)
@@ -124,7 +125,7 @@ private suspend fun transfer(db:Ledger,to:Destination):ImportPreview?=withContex
 }
 
 @android.annotation.TargetApi(37)
-private suspend fun transferWithPicker(context:Context,db:Ledger,pc:Destination):ImportPreview? {
+private suspend fun transferWithPicker(context:Context,db:Ledger,pc:Destination,currency:LedgerCurrency):ImportPreview? {
     val manager=context.getSystemService(NsdManager::class.java)
     val selection=CompletableDeferred<Boolean>()
     val request=DiscoveryRequest.Builder("_tracker._tcp")
@@ -142,14 +143,17 @@ private suspend fun transferWithPicker(context:Context,db:Ledger,pc:Destination)
     manager.registerServiceInfoCallback(request,context.mainExecutor,callback)
     try {
         check(withTimeoutOrNull(120_000) { selection.await() }==true)
-        return transfer(db,pc)
+        return transfer(db,pc,currency)
     } finally {
         runCatching { manager.unregisterServiceInfoCallback(callback) }
     }
 }
 
 @Composable
-fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
+fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit,switch:(LedgerCurrency)->Unit) {
+    val currency=LocalCurrency.current
+    val money=currency::money
+    var choosing by remember { mutableStateOf(false) }
     val context=LocalContext.current
     var target by remember { mutableStateOf<Destination?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -176,7 +180,7 @@ fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .combinedClickable(
                     role=Role.Button,
-                    onClickLabel="Show theme and QR scanner",
+                    onClickLabel="Show currency, theme and QR scanner",
                     onClick={menu=true},
                     onLongClickLabel="Confirm erasing all Tracker data",
                     onLongClick={menu=false;erase=true}
@@ -195,6 +199,11 @@ fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
             ) {
                 Row(Modifier.padding(Spacing.sm),horizontalArrangement=Arrangement.spacedBy(Spacing.xs)) {
                     Box(Modifier.shadow(Spacing.xs,CircleShape)) {
+                        IconButton(onClick={menu=false;choosing=true},modifier=Modifier.background(MaterialTheme.colorScheme.surfaceContainer,CircleShape)) {
+                            Text(currency.name,style=TrackerType.secondary)
+                        }
+                    }
+                    Box(Modifier.shadow(Spacing.xs,CircleShape)) {
                         Action(if(dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                             if(dark) "Light theme" else "Dark theme") { menu=false;theme() }
                     }
@@ -208,10 +217,26 @@ fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
             }
         }
     }
+    if(choosing) AlertDialog(
+        onDismissRequest={choosing=false},
+        title={Text("Currency")},
+        text={
+            androidx.compose.foundation.layout.Column {
+                Text("Each currency has its own balance, categories and history. Switching returns to Expenses. No amounts are converted.")
+                for(option in LedgerCurrency.entries) {
+                    TextButton(onClick={choosing=false;if(option!=currency)switch(option)}) {
+                        RadioButton(selected=option==currency,onClick=null)
+                        Text("  ${option.name}   ${option.symbol}")
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={choosing=false}){Text("Cancel")}}
+    )
     if(erase) AlertDialog(
         onDismissRequest={erase=false},
         title={Text("Erase all Tracker data?")},
-        text={Text("This permanently deletes all transactions, categories and settings on this phone. Tracker will close. Files on your computer are unaffected. This cannot be undone.")},
+        text={Text("This permanently deletes all UAH and EUR transactions, categories and settings on this phone. Tracker will close. Files on your computer are unaffected. This cannot be undone.")},
         dismissButton={TextButton(onClick={erase=false}){Text("Cancel")}},
         confirmButton={
             Button(colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,
@@ -251,8 +276,8 @@ fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
                     }
                 }
             } else Text(message ?: if(pc?.importing==true)
-                "Download daily totals from ${pc.address} for review? Nothing will change until you confirm."
-                else "Send your complete transaction history and categories to ${pc?.address}? Only continue if you scanned your own computer.")
+                "Download ${currency.name} daily totals from ${pc.address} for review? Nothing will change until you confirm."
+                else "Send your ${currency.name} transaction history and categories to ${pc?.address}? Only continue if you scanned your own computer.")
         },
         dismissButton={ if(pc!=null || plan!=null) TextButton(onClick={dismiss()}) { Text("Cancel") } },
         confirmButton={
@@ -276,14 +301,15 @@ fun DataMenu(db:Ledger,dark:Boolean,theme:()->Unit) {
                 message=if(importing) "Downloading…" else "Sending…"
                 scope.launch {
                     try {
-                        val result=if(Build.VERSION.SDK_INT>=37) transferWithPicker(context,db,pc)
-                            else transfer(db,pc)
+                        val result=if(Build.VERSION.SDK_INT>=37) transferWithPicker(context,db,pc,currency)
+                            else transfer(db,pc,currency)
                         when {
                             result==null -> message="Sync complete. Reports saved on your computer."
                             result.changes.isEmpty() && result.additions.isEmpty() -> message="No changes in ${result.file}."
                             else -> { review=result;message=null }
                         }
                     } catch(e:CancellationException) { throw e }
+                    catch(e:CurrencyMismatch) { message="This file is in ${e.required.name}. Switch to ${e.required.name} and scan a new code. Nothing was changed." }
                     catch(e:Exception) { message=if(importing) "Could not load the file. Nothing was changed. Check Wi-Fi and scan a new code." else "Sync failed. Check the computer and Wi-Fi, then scan a new code." }
                     finally { busy=false }
                 }

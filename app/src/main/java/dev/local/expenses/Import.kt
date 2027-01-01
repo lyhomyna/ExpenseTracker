@@ -16,12 +16,21 @@ data class Change(val value:DailyValue,val old:List<Entry>) {
     val before get()=old.sumOf { it.cents }
 }
 
-fun parseImport(bytes:ByteArray):ImportFile {
+class CurrencyMismatch(val required:LedgerCurrency):IllegalArgumentException()
+
+fun importYear(file:String,currency:LedgerCurrency):Int {
+    val match=requireNotNull(Regex("calculations-([0-9]{4})(?:-(UAH|EUR))?\\.ods").matchEntire(file))
+    val required=LedgerCurrency.valueOf(match.groupValues[2].ifEmpty { "UAH" })
+    if(currency!=required)throw CurrencyMismatch(required)
+    return match.groupValues[1].toInt().also { require(it>0) }
+}
+
+fun parseImport(bytes:ByteArray,currency:LedgerCurrency):ImportFile {
     val root=JSONObject(bytes.decodeToString(throwOnInvalidSequence=true))
     val file=root.getString("file")
     val version=root.get("version")
-    require((version==1 || version==2) && Regex("calculations-[0-9]{4}\\.ods").matches(file))
-    val year=file.substringAfter("-").substringBefore(".").toInt()
+    require(version==1 || version==2)
+    val year=importYear(file,currency)
     val labels=root.getJSONArray("categories")
     require(labels.length()<=10000)
     val categories=List(labels.length()) { i ->

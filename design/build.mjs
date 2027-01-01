@@ -7,7 +7,7 @@ writeFileSync(file('index.html'),`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tracker 0.15 · Interactive preview</title>
+<title>Tracker 0.16 · Interactive preview</title>
 <style>body{margin:0;padding:16px 8px;background:radial-gradient(#d6d6de .8px,transparent 1px) 0 0/16px 16px,#f3f3f7}</style>
 </head>
 <body>

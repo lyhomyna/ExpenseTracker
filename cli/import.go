@@ -100,8 +100,8 @@ type odsRow struct {
 
 func readImport(path string) ([]byte, error) {
 	name := filepath.Base(path)
-	if !regexp.MustCompile(`^calculations-[0-9]{4}\.ods$`).MatchString(name) {
-		return nil, errors.New("select a calculations-YYYY.ods file")
+	if !regexp.MustCompile(`^calculations-[0-9]{4}(-(EUR|UAH))?\.ods$`).MatchString(name) {
+		return nil, errors.New("select calculations-YYYY-UAH.ods or calculations-YYYY-EUR.ods (legacy calculations-YYYY.ods is UAH)")
 	}
 	year, _ := strconv.Atoi(name[13:17])
 	if year == 0 {
@@ -226,6 +226,13 @@ func (data *importFile) readMonth(dec *xml.Decoder, date time.Time) error {
 				continue
 			}
 			if row == 4 {
+				expected := "UAH"
+				if strings.HasSuffix(data.File, "-EUR.ods") {
+					expected = "EUR"
+				}
+				if label != expected && !(label == "" && expected == "UAH") {
+					return fmt.Errorf("expected currency %s in A4, found %q", expected, label)
+				}
 				for i := 1; i <= days; i++ {
 					v, err := strconv.ParseFloat(cells[i].Value, 64)
 					if err != nil || v != float64(i) {

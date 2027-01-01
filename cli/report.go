@@ -36,6 +36,7 @@ type month struct {
 	income, adjust []int64
 }
 type snapshot struct {
+	Currency   string
 	Version    int
 	Categories []category
 	Months     []month
@@ -45,7 +46,9 @@ type snapshot struct {
 var invalid = errors.New("invalid Tracker snapshot")
 
 func (s *snapshot) prepare() (map[string]string, error) {
-	if s.Version != 1 || len(s.Months) == 0 || len(s.Months) > 1200 || s.Entries == nil || s.Categories == nil {
+	legacy := s.Version == 1 && s.Currency == ""
+	current := s.Version == 2 && (s.Currency == "UAH" || s.Currency == "EUR")
+	if (!legacy && !current) || len(s.Months) == 0 || len(s.Months) > 1200 || s.Entries == nil || s.Categories == nil {
 		return nil, invalid
 	}
 	names := map[string]string{}
@@ -204,10 +207,15 @@ func save(dir string, data []byte) error {
 		}
 	}()
 	var files []string
+	suffix := ""
+	if s.Currency != "" {
+		suffix = "-" + s.Currency
+	}
 	var balance int64
 	for len(s.Months) > 0 {
 		year := s.Months[0].Date[:4]
 		var b workbook
+		b.currency = s.Currency
 		b.WriteString(header)
 		for len(s.Months) > 0 && s.Months[0].Date[:4] == year {
 			balance = s.Months[0].write(&b, names, balance)
@@ -218,16 +226,17 @@ func save(dir string, data []byte) error {
 		if err != nil {
 			return err
 		}
-		name := "calculations-" + year + ".ods"
+		name := "calculations-" + year + suffix + ".ods"
 		if err = os.WriteFile(filepath.Join(stage, name), raw, 0600); err != nil {
 			return err
 		}
 		files = append(files, name)
 	}
-	if err = os.WriteFile(filepath.Join(stage, "tracker.json"), data, 0600); err != nil {
+	backupName := "tracker" + suffix + ".json"
+	if err = os.WriteFile(filepath.Join(stage, backupName), data, 0600); err != nil {
 		return err
 	}
-	files = append(files, "tracker.json")
+	files = append(files, backupName)
 	// Back up existing files until every replacement has succeeded.
 	type change struct{ path, backup string }
 	var changes []change

@@ -76,7 +76,7 @@ nav button{box-shadow:0 3px 9px #10092842}
 .error{color:var(--median)}.toast{position:absolute;bottom:28px;left:20px;right:20px;background:var(--ink);color:var(--paper);border-radius:12px;padding:0 16px}
 @media(max-width:355px){h1{font-size:20px}.cards button{padding:12px}.row{gap:6px}.dialog{padding:16px}}
 </style>
-<aside><span>TRACKER · 0.15</span><span>INTERACTIVE PREVIEW</span></aside>
+<aside><span>TRACKER · 0.16</span><span>INTERACTIVE PREVIEW</span></aside>
 <div class="flex" id="gallery"><button id="prev" aria-label="Previous example">‹</button><select id="scenes" aria-label="Example"></select><button id="next" aria-label="Next example">›</button></div>
 <div id="hint" lang="uk"></div>
 <main></main>`;
@@ -111,13 +111,14 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${k==='more'?3.5:1.8}" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
 const btn=(act,text,cls='',attrs='')=>`<button data-act="${act}" class="${cls}" ${attrs}>${text}</button>`;
 const orb=(act,k,label)=>btn(act,icon(k),'orb',`aria-label="${label}" title="${label}"`);
-const money=v=>(v/100).toLocaleString('en-US',{minimumFractionDigits:v%100?2:0,maximumFractionDigits:2})+' ₴';
+const symbol=()=>s.currency==='EUR'?'€':'₴';
+const money=v=>(v/100).toLocaleString('en-US',{minimumFractionDigits:v%100?2:0,maximumFractionDigits:2})+' '+symbol();
 const colors=['#68b081','#6499d2','#ea995d','#9684d9','#db80a6','#cc736c','#58ada4','#bc9952'];
 const symbols=['shopping-basket','bus-front','coffee','house','shapes','heart-pulse','dumbbell','shirt'];
 const examples=[
  ['Expenses','Виберіть день на графіку. Суми категорій відсортовано за витратами цього дня.'],
  ['First launch','Порожня база. Натисніть +, щоб створити категорію.',{empty:true}],
- ['Quick actions','Ліворуч — тема, праворуч — QR. Утримуйте ⋮ для підтвердження стирання.',{menu:true}],
+ ['Quick actions','Валюта, тема й QR. Утримуйте ⋮ для підтвердження стирання обох балансів.',{menu:true}],
  ['Expenses · Dark','Темна тема. Натисніть ⋮, щоб змінити її.',{dark:true}],
  ['Add category','Назва унікальна в межах місяця. До 24 символів.',{dialog:'add'}],
  ['Duplicate category','Помилка при повторенні назви без урахування регістру.',{dialog:'duplicate'}],
@@ -142,18 +143,23 @@ const examples=[
  ['Date picker','Стрілки та календар змінюють день. Демонстраційна дата — 31 грудня 2026.',{dialog:'date'}],
  ['Statistics · Dark','Кольори категорій зберігаються в обох темах.',{page:'month',dark:true}],
  ['Month · Expenses by day','Утримуйте категорію або сектор. Угорі — найновіший день, під його сумою — окремі витрати.',{page:'month',dialog:'history',history:0}],
- ['Month · History in dark mode','Закрийте шторку, щоб повернутися до виділеної категорії.',{page:'month',dialog:'history',history:0,pick:0,dark:true}]
+ ['Month · History in dark mode','Закрийте шторку, щоб повернутися до виділеної категорії.',{page:'month',dialog:'history',history:0,pick:0,dark:true}],
+ ['Currency · Switch','Виберіть EUR. Поверніться до UAH через ⋮, щоб побачити попередній баланс.',{dialog:'currency'}],
+ ['EUR · First use','EUR починається з порожньої бази без конвертації гривні.',{currency:'EUR',empty:true}],
+ ['EUR · Example','Демонстраційні записи в євро.',{currency:'EUR',empty:true,example:true}]
 ];
 scene.innerHTML=examples.map(([name],i)=>`<option>${i+1} / ${examples.length} · ${name}</option>`).join('');
 const monthNames='January February March April May June July August September October November December'.split(' ');
 const iso=d=>d.toISOString().slice(0,10), date=(y,m,d)=>new Date(Date.UTC(y,m,d));
 const today=date(2026,11,31), sum=a=>a.reduce((n,v)=>n+v,0);
-let s,deleted,undoTimer;
+let s,deleted,undoTimer,ledgers;
 function show(index){
  clearTimeout(undoTimer);deleted=null;
  scene.selectedIndex=(index+examples.length)%examples.length;
  const [,hint,state]=examples[scene.selectedIndex];$('#hint').textContent=hint;
- s={page:'home',day:date(2026,11,30),period:date(2026,11,30),pick:-1,bar:-1,keyboard:true,input:'',entries:[],cats:[],offset:0,...state};
+ ledgers={};
+ s={currency:'UAH',page:'home',day:date(2026,11,30),period:date(2026,11,30),pick:-1,bar:-1,keyboard:true,input:'',entries:[],cats:[],offset:0,...state};
+ if(s.example){s.cats=['Groceries','Transit'];s.entries=[['2026-12-01',-1,180000],['2026-12-30',0,1275],['2026-12-30',1,320]]}
  if(!s.empty){
  s.cats=['Groceries','Transport','Cafés','Home','Other','Health','Sports','Clothing'];
  for(let m=0;m<12;m++){
@@ -180,7 +186,7 @@ function chart(values,annual){
  const chosen=annual?s.bar:s.day.getUTCDate()-1;
  const legend=chosen>=0?`<span>${monthNames[chosen]} ${s.period.getUTCFullYear()}</span><b>${money(values[chosen])}</b>`:median?`<i class="rule"></i>Monthly median <b>${money(median)}</b>`:'No expenses this year';
  const axis=annual?Array.from({length:5},(_,i)=>`<small class="axis" style="bottom:${25*i}%">${max*i/400>=1000?max*i/400000+'K':max*i/400}</small>`).join(''):'';
- return (annual?`<div class="flex legend"><span class="grow">₴</span>${legend}</div>`:'')+
+ return (annual?`<div class="flex legend"><span class="grow">${symbol()}</span>${legend}</div>`:'')+
  `<div class="plot ${annual?'annual'+(chosen>=0?' dim':''):'days'}">${axis}`+
  values.map((v,i)=>{
  const j=i+1,active=i===chosen;
@@ -212,7 +218,7 @@ function render(){
  const title=home?'Expenses':stats()?'Statistics':income?'Income':esc(s.cats[s.page]);
  const header=`<div class="flex status"><span class="grow">9:41</span>${icon('wifi')+icon('signal')+icon('battery-full')}</div>
  <header class="flex"><h1 class="grow">${title}</h1>${home?orb('add','plus','Add category')+orb('stats','chart-column','Statistics'):orb('home','house','Expenses')}${orb('more','more','More options')}
- ${s.menu?`<nav>${orb('theme',s.dark?'sun':'moon',s.dark?'Light theme':'Dark theme')+orb('scan','qr','Scan QR')}</nav>`:''}</header>`;
+ ${s.menu?`<nav>${btn('currency',s.currency,'orb')+orb('theme',s.dark?'sun':'moon',s.dark?'Light theme':'Dark theme')+orb('scan','qr','Scan QR')}</nav>`:''}</header>`;
  const cards=home?`<div class="cards flex">${btn('balance','<span class="small flex">Balance'+icon('pencil')+'</span><b>'+money(balance())+'</b>')+btn('income','<span class="small flex">Monthly income'+icon('circle-plus')+'</span><b>'+(earned?'+':'')+money(earned)+'</b>')}</div>`:'';
  const tabs=stats()?'<div class="tabs">'+['Month','Year'].map(t=>btn(t.toLowerCase(),t,'','aria-pressed="'+(t.toLowerCase()===s.page)+'"')).join('')+'</div>':'';
  const hero=`<div class="hero">${tabs}<div class="flex">${btn('prev',icon('chevron-left'),'','aria-label="Previous period"')+btn('date',label,'grow')+btn('next',icon('chevron-right'),'','aria-label="Next period" '+(shift(1)>today?'disabled':''))}</div>
@@ -225,7 +231,7 @@ function render(){
  const list=home||stats()?rows|| (home?'Tap + to add your first category.':''):detailRows.map((r,i)=>btn('edit'+s.entries.indexOf(r),`<span class="grow">${income?monthNames[m].slice(0,3)+' '+Number(r[0].slice(-2)):'#'+(detailRows.length-i)}</span>${money(r[2])+icon('pencil')}`,'row')).join('')|| (income?'No income this month':'No expenses on this day');
  const head=home||stats()?'':`<div class="flex"><b class="grow">${income?'Income':'Expenses'}</b><small>${detailRows.length} ${detailRows.length===1?'entry':'entries'}</small>${income?'':btn('delete',icon('trash'),'','aria-label="Delete category"')}</div>`;
  const pad=home||stats()?'':`<div class="flex" style="min-height:48px"><span class="grow">${s.edit?'Edit':'Add'} ${income?'income':'expense'}</span>${s.edit?btn('reset','Cancel'):'<small>'+monthNames[m].slice(0,3)+' '+d.getUTCDate()+'</small>'}</div>
- <div class="field flex">${btn('keyboard','₴ '+(s.input||'0.00'),'grow','style="justify-content:start"')+btn('clear',icon('x'),'','aria-label="Clear"')}</div>
+ <div class="field flex">${btn('keyboard',symbol()+' '+(s.input||'0.00'),'grow','style="justify-content:start"')+btn('clear',icon('x'),'','aria-label="Clear"')}</div>
  ${s.keyboard?`<div class="pad">${['1','2','3','back','4','5','6','hide','7','8','9','.','0','00'].map(k=>btn('key'+k,k.length>2?icon(k):k)).join('')}${btn('save',icon('check')+'Save','primary',Number(s.input)>0?'':'disabled')}</div>`:''}`;
  main.className=s.dark?'dark':'';
  main.innerHTML=`<article>${header+cards+hero}${year?chart(bars,true):stats()?pie(sums,total):''}${head}<div class="list">${list}</div>${pad}<div class="handle"></div></article>`;
@@ -233,6 +239,14 @@ function render(){
  if(s.dialog)dialog(period,expenses);
 }
 function dialog(period,expenses){
+ if(s.dialog==='currency'){
+   $('article').inert=true;
+   main.insertAdjacentHTML('beforeend',`<div class="shade"><section role="dialog" class="dialog"><h2>Currency</h2>
+   <p>Each currency has its own balance, categories and history. Switching returns to Expenses. No amounts are converted.</p>
+   ${['UAH','EUR'].map(code=>btn(code,(code===s.currency?'◉':'○')+'　'+code+'　'+(code==='EUR'?'€':'₴'),'row')).join('')}
+   <div class="actions flex">${btn('cancel','Cancel')}</div></section></div>`);
+   return;
+ }
  if(s.dialog==='history'){
    const rows=expenses.filter(r=>r[1]===s.history).reverse();
    const days=[...new Set(rows.map(r=>r[0]))].sort().reverse();
@@ -258,13 +272,14 @@ function dialog(period,expenses){
  balance:['Set current balance',input(balance()/100)+'This adjustment does not count as income or spending.','Save'],
  date:['Select date',input(iso(day()),'date','max="2026-12-31"'),'OK'],
  delete:['Delete for '+period+'?',esc(s.cats[s.page])+' · '+affected.length+' entries · '+money(sum(affected.map(r=>r[2])))+'\nThis cannot be undone.','Delete for month'],
- erase:['Erase all Tracker data?','This permanently deletes all transactions, categories and settings on this phone. Tracker will close. Files on your computer are unaffected. This cannot be undone.','Erase all data'],
+ erase:['Erase all Tracker data?','This permanently deletes all UAH and EUR transactions, categories and settings on this phone. Tracker will close. Files on your computer are unaffected. This cannot be undone.','Erase all data'],
  scan:['Scan QR','Preview only · Choose a simulated QR direction.', 'From phone'],
- send:['Sync to computer','Send your complete transaction history and categories to 192.168.1.20? Only continue if you scanned your own computer.','Send'],
- receive:['Import from computer','Download daily totals from 192.168.1.20 for review? Nothing will change until you confirm.','Review'],
+ send:['Sync to computer','Send your '+s.currency+' transaction history and categories to 192.168.1.20? Only continue if you scanned your own computer.','Send'],
+ receive:['Import from computer','Download '+s.currency+' daily totals from 192.168.1.20 for review? Nothing will change until you confirm.','Review'],
  review:['Review changes','calculations-2026.ods\n1 transaction will be removed and 2 added.\n\nNew balance  '+money(balance())+'\n\n2026-12-30 · Groceries\n-401 ₴ → -401 ₴\n302 ₴ + 99 ₴','Apply changes'],
  sent:['Sync to computer','Sync complete. Reports saved on your computer.','OK'],
  applied:['Import from computer','Imported 1 daily total and added 0 monthly categories.','OK'],
+ mismatch:['Import from computer','This sample file is in UAH. Switch to UAH and scan a new code. Nothing was changed.','OK'],
  failure:['Sync to computer','Sync failed. Check the computer and Wi-Fi, then scan a new code.','OK']
  };
  const [title,body,action]=dialogs[s.dialog];
@@ -309,9 +324,19 @@ function act(a){
  s.menu=a==='more'?!s.menu:false;
  const i=Number(a.match(/\d+$/)?.[0]);
  if(a==='theme')s.dark=!s.dark;
+ if(a==='currency')s.dialog='currency';
+ if(a==='UAH'||a==='EUR'){
+   closeMenu();
+   if(a!==s.currency){
+     const {entries,cats,offset,hidden}=s;
+     ledgers[s.currency]={entries,cats,offset,hidden};
+     deleted=null;reset();
+     Object.assign(s,ledgers[a]||{entries:[],cats:[],offset:0,hidden:{}},{currency:a,page:'home',pick:-1,bar:-1});
+   }
+ }
  if(a==='cancel')closeMenu();
  if(a==='confirm')confirm();
- if(a==='receive'){show(examples.findIndex(x=>x[2]?.dialog==='receive'));return}
+ if(a==='receive'){if(s.currency==='EUR'){s.dialog='mismatch'}else{show(examples.findIndex(x=>x[2]?.dialog==='receive'));return}}
  if(['scan','delete','date','balance','add','erase'].includes(a))s.dialog=a;
  if(['home','income','stats','month','year'].includes(a)){
  if(a==='income'||a==='stats')s.period=s.day;

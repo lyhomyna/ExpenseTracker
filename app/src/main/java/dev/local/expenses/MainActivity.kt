@@ -47,25 +47,34 @@ import java.util.Locale
 
 private val symbols=listOf(Icons.Outlined.ShoppingBasket,Icons.Outlined.DirectionsBus,Icons.Outlined.LocalCafe,Icons.Outlined.Home,Icons.Outlined.Category,Icons.Outlined.FavoriteBorder,Icons.Outlined.FitnessCenter,Icons.Outlined.Checkroom)
 private val colors=TrackerColors.categories
-fun money(v:Long)="%,.2f".format(Locale.US,v.toBigDecimal().movePointLeft(2)).removeSuffix(".00")+" ₴"
+enum class LedgerCurrency(val symbol:String,val database:String) {
+    UAH("₴","expenses.db"), EUR("€","expenses-eur.db");
+    fun money(v:Long)="%,.2f".format(Locale.US,v.toBigDecimal().movePointLeft(2)).removeSuffix(".00")+" "+symbol
+}
+val LocalCurrency=staticCompositionLocalOf { LedgerCurrency.UAH }
 private val shape=TrackerShapes.card
 private val LocalDate.label:String get()=format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.US))
 
 class MainActivity:ComponentActivity(){
-    companion object { private var store:Store?=null }
+    companion object { private val stores=mutableMapOf<LedgerCurrency,Store>() }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         window.decorView.filterTouchesWhenObscured = true
         enableEdgeToEdge()
-        val database=store?:Room.databaseBuilder(applicationContext,Store::class.java,"expenses.db")
+        fun database(currency:LedgerCurrency)=stores.getOrPut(currency) {
+            Room.databaseBuilder(applicationContext,Store::class.java,currency.database)
             .addMigrations(MONTH_MIGRATION)
             .addCallback(object:androidx.room.RoomDatabase.Callback(){
                 override fun onCreate(db:SupportSQLiteDatabase){
                     seedMonths(db)
                 }
-            }).build().also { store=it }
+            }).build()
+        }
         val prefs=getSharedPreferences("appearance", MODE_PRIVATE)
         setContent {
+            var currency by remember {
+                mutableStateOf(LedgerCurrency.entries.firstOrNull { it.name==prefs.getString("currency",null) } ?: LedgerCurrency.UAH)
+            }
             var dark by remember { mutableStateOf(prefs.getBoolean("dark",false)) }
             SideEffect {
                 val controller=androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
@@ -74,7 +83,15 @@ class MainActivity:ComponentActivity(){
             }
             TrackerTheme(dark){
                 Surface(Modifier.fillMaxSize()){
-                    Tracker(database.ledger(),dark){ dark=!dark;prefs.edit().putBoolean("dark",dark).apply() }
+                    key(currency) {
+                        CompositionLocalProvider(LocalCurrency provides currency) {
+                            val db=remember(currency){ database(currency).ledger() }
+                            Tracker(db,dark,theme={ dark=!dark;prefs.edit().putBoolean("dark",dark).apply() }) { next ->
+                                prefs.edit().putString("currency",next.name).apply()
+                                currency=next
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -87,7 +104,9 @@ class MainActivity:ComponentActivity(){
     }
 }
 
-@Composable private fun Tracker(db:Ledger,dark:Boolean,theme:()->Unit){
+@Composable private fun Tracker(db:Ledger,dark:Boolean,theme:()->Unit,switch:(LedgerCurrency)->Unit){
+    val currency=LocalCurrency.current
+    val money=currency::money
     val links by remember(db){db.months()}.collectAsState(emptyList())
     val catalog by remember(db){db.categories()}.collectAsState(emptyList())
     val entries by remember(db){db.entries()}.collectAsState(emptyList())
@@ -153,7 +172,7 @@ class MainActivity:ComponentActivity(){
 
             if(home)Action(Icons.Outlined.Add,"Add category"){dialog="category"}
             Action(if(home)Icons.Outlined.BarChart else Icons.Outlined.Home,if(home)"Statistics" else "Expenses"){navigate()}
-            DataMenu(db,dark,theme)
+            DataMenu(db,dark,theme,switch)
         }
         if(home) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(Spacing.sm)){
             for(income in listOf(false,true)){
@@ -237,7 +256,7 @@ class MainActivity:ComponentActivity(){
         var busy by remember {mutableStateOf(false)}
         AlertDialog(onDismissRequest={if(!busy)dialog=""},title={Text(if(nameMode)"Add category · "+date.label else "Set current balance")},text={
             Column{
-                FocusedInput(input,if(nameMode)"Category name" else "Amount (₴)",nameMode){ input=it;error="" }
+                FocusedInput(input,if(nameMode)"Category name" else "Amount (${currency.symbol})",nameMode){ input=it;error="" }
                 if(!nameMode)Text("This adjustment does not count as income or spending.",style=TrackerType.secondary)
                 if(error.isNotEmpty())Text(error,color=palette.error)
             }
@@ -322,6 +341,8 @@ private fun Category.tint()=colors[paletteIndex()%colors.size]
     val ink=MaterialTheme.colorScheme.onSurface
     val line=if(ink.luminance()>.5f) TrackerColors.medianDark else TrackerColors.medianLight
     val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
+    val currency=LocalCurrency.current
+    val money=currency::money
     val year=summary.month.year
     var highlighted by remember(year){mutableStateOf<Int?>(null)}
     val selectedMonth=highlighted
@@ -331,7 +352,7 @@ private fun Category.tint()=colors[paletteIndex()%colors.size]
     val step=listOf(1.0,1.5,2.0,2.5,3.0,4.0,5.0,6.0,8.0,10.0).first { it*unit*4>=ceiling }*unit
     Column(Modifier.padding(horizontal=Spacing.xs)){
         Row(verticalAlignment=Alignment.CenterVertically){
-            Text("₴",Modifier.weight(1f))
+            Text(currency.symbol,Modifier.weight(1f))
             if(selectedMonth!=null){
                 Text(monthAt(year,selectedMonth).label,Modifier.padding(horizontal=Spacing.sm),style=TrackerType.secondary)
                 Text(money(bars[selectedMonth]),Modifier.semantics { liveRegion=LiveRegionMode.Polite },fontWeight=FontWeight.Bold)
@@ -399,6 +420,7 @@ private fun Category.tint()=colors[paletteIndex()%colors.size]
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun CategoryHistory(category:Category,summary:Summary,close:()->Unit){
+    val money=LocalCurrency.current::money
     val groups=remember(summary,category.id){summary.historyByDay(category.id).entries.toList()}
     val dayFormat=remember { DateTimeFormatter.ofPattern("EEE, MMM d",Locale.US) }
     val palette=MaterialTheme.colorScheme
@@ -524,6 +546,8 @@ private fun Category.tint()=colors[paletteIndex()%colors.size]
 
 @Composable private fun Detail(category:Category?,entries:List<Entry>,db:Ledger,
     date:LocalDate,close:()->Unit){
+    val currency=LocalCurrency.current
+    val money=currency::money
     val income=category==null
     val summary=remember(entries,date){ Summary(entries,date,false) }
     val rows=if(income)summary.deposits else summary.daily.filter{it.category==category.id}
@@ -613,7 +637,7 @@ private fun Category.tint()=colors[paletteIndex()%colors.size]
             else Text(date.format(DateTimeFormatter.ofPattern("MMM d",Locale.US)),style=TrackerType.secondary)
         }
         Row(Modifier.fillMaxWidth().border(TrackerSize.stroke,palette.primary,shape).clickable{keyboard=true}.heightIn(min=TrackerSize.row).padding(horizontal=Spacing.md),verticalAlignment=Alignment.CenterVertically){
-            Text("₴  "+input.ifEmpty{"0.00"},Modifier.weight(1f),style=TrackerType.field,
+            Text(currency.symbol+"  "+input.ifEmpty{"0.00"},Modifier.weight(1f),style=TrackerType.field,
                 color=if(input.isEmpty())palette.outline else palette.onSurface)
             IconButton({input="";replace=false}){Icon(Icons.Outlined.Clear,"Clear amount")}
         }

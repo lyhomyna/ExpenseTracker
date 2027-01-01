@@ -1,6 +1,6 @@
 # ExpenseTracker
 
-Tracker is an offline Android app for tracking spending, income and a single UAH balance. Its optional CLI transfers data over your local network and creates OpenDocument spreadsheets. No account required.
+Tracker is an offline Android app for tracking spending, income and separate UAH and EUR balances. Its optional CLI transfers data over your local network and creates OpenDocument spreadsheets. No account required.
 
 <p align="center">
   <img src="docs/images/expenses.png" width="32%" alt="Balance, monthly income and daily expenses by category">
@@ -12,7 +12,9 @@ Tracker is an offline Android app for tracking spending, income and a single UAH
 
 ## Downloads
 
-**[Download Tracker 0.15 for Android](https://github.com/lyhomyna/ExpenseTracker/releases/download/android-v0.15/Tracker-0.15.apk)** · Open the signed APK on Android 8.0 or later to install it.
+Use Android and CLI 0.16 together for currency-aware sync. Open ⋮, tap the currency code and choose UAH or EUR. Each starts with its own ledger. Switching does not convert amounts or request exchange rates.
+
+**[Download Tracker 0.16 for Android](https://github.com/lyhomyna/ExpenseTracker/releases/download/android-v0.16/Tracker-0.16.apk)** · Open the signed APK on Android 8.0 or later to install it.
 
 ### Optional desktop CLI
 
@@ -20,14 +22,14 @@ Download and extract the archive for your computer. No Go installation is requir
 
 | Platform | Intel / AMD | ARM |
 | --- | --- | --- |
-| Windows | [x64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-windows-amd64.zip) | [ARM64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-windows-arm64.zip) |
-| macOS | [Intel](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-darwin-amd64.tar.gz) | [Apple Silicon](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-darwin-arm64.tar.gz) |
-| Linux | [x64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-linux-amd64.tar.gz) | [ARM64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/tracker-cli-0.15-linux-arm64.tar.gz) |
+| Windows | [x64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-windows-amd64.zip) | [ARM64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-windows-arm64.zip) |
+| macOS | [Intel](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-darwin-amd64.tar.gz) | [Apple Silicon](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-darwin-arm64.tar.gz) |
+| Linux | [x64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-linux-amd64.tar.gz) | [ARM64](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/tracker-cli-0.16-linux-arm64.tar.gz) |
 
 - **Windows** — Open PowerShell in the extracted folder and run `.\tracker.exe --license`.
 - **macOS and Linux** — Open a terminal in the extracted folder and run `./tracker --license`.
 
-Use the same prefix for the commands below, or add the folder to your PATH to run `tracker` from anywhere. [CLI checksums](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.15/SHA256SUMS.txt)
+Use the same prefix for the commands below, or add the folder to your PATH to run `tracker` from anywhere. [CLI checksums](https://github.com/lyhomyna/ExpenseTracker/releases/download/cli-v0.16/SHA256SUMS.txt)
 
 ## Sync
 
@@ -41,15 +43,15 @@ tracker sync --from-phone
 
 In Tracker, open **Expenses → ⋮ → Scan QR**, scan the terminal code, check the address and tap **Send**. If prompted, select the matching **Tracker-PORT** service.
 
-Exports overwrite `tracker.json` and `calculations-YYYY.ods` for each included year. These files are unencrypted. Keep backups and edits in a separate folder.
+Version 0.16 exports only the active currency and overwrites its files, e.g. `tracker-EUR.json` and `calculations-YYYY-EUR.ods` for each included year. These files are unencrypted. Keep backups and edits in a separate folder.
 
 **Import an edited workbook**
 
 ```sh
-tracker sync --from-pc --file ./calculations-2026.ods
+tracker sync --from-pc --file ./calculations-2026-EUR.ods
 ```
 
-Replace the year with yours. Scan the new QR code, tap **Review**, then **Apply changes**. Blank cells leave existing entries intact. A zero clears that day's entries for the row.
+Match the year and active currency. Legacy files without a currency suffix are UAH. Scan the new QR code, tap **Review**, then **Apply changes**. Blank cells leave existing entries intact. A zero clears that day's entries for the row.
 
 Keep QR codes private. They expire after three minutes. Press Ctrl+C to cancel.
 

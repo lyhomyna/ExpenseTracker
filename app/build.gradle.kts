@@ -14,8 +14,8 @@ android {
   applicationId="dev.local.expenses"
   minSdk=26
   targetSdk=37
-  versionCode=15
-  versionName="0.15"
+  versionCode=16
+  versionName="0.16"
  }
  buildFeatures { compose=true }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }

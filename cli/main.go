@@ -181,7 +181,7 @@ func screen(qr, device string, width, height int, sending bool) string {
 		put(top+i, size, line)
 	}
 	put(top+len(rows), len(device), device)
-	warning := "Replaces tracker.json and calculations-YYYY.ods"
+	warning := "Replaces files for the selected currency"
 	if sending {
 		warning = "PC to phone | Anyone with this QR can download"
 	}
@@ -279,7 +279,7 @@ func run(payload []byte, file string) error {
 	if payload != nil {
 		fmt.Printf("Sending %q to phone. Keep this QR private.\n", file)
 	} else {
-		fmt.Printf("Tracker %s | Scan within 3 minutes. Keep this QR private.\nReplaces tracker.json and calculations-YYYY.ods in %s\n", ip, dir)
+		fmt.Printf("Tracker %s | Scan within 3 minutes. Keep this QR private.\nReplaces reports and JSON for the selected currency in %s\n", ip, dir)
 	}
 	interrupt, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -293,7 +293,7 @@ func run(payload []byte, file string) error {
 	if payload != nil {
 		fmt.Println("Data sent. Review and confirm changes on the phone.")
 	} else {
-		fmt.Println("Reports and tracker.json saved.")
+		fmt.Println("Reports and JSON saved.")
 	}
 	return nil
 }

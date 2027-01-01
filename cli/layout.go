@@ -21,7 +21,8 @@ var chartStyles string
 
 type workbook struct {
 	sheet
-	charts []string
+	currency string
+	charts   []string
 }
 
 func (b *sheet) blank() { b.WriteString("<table:table-cell/>") }
@@ -62,7 +63,11 @@ func (m month) write(book *workbook, names map[string]string, start int64) int64
 	b.pair("End", end, fmt.Sprintf("[.%s%d]", last, balanceRow))
 	b.gap()
 	b.begin()
-	b.blank()
+	if book.currency == "" {
+		b.blank()
+	} else {
+		b.label(book.currency, "ce1")
+	}
 	for i := 1; i <= m.days; i++ {
 		day := strconv.Itoa(i)
 		b.cell(day, "ce1", "float", ` office:value="`+day+`"`)
